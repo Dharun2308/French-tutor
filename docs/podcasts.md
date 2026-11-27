@@ -71,3 +71,11 @@ shows included, played inside the tutor (no Spotify account or player).
 
 - Env overrides: `PODCASTS_DIR`, `PODCAST_PYTHON`, `PODCAST_WHISPER_MODEL`.
 - Tests: `tests/podcasts.test.ts` (feed parsing, line lookup, chunk order, ads).
+
+## Storage
+
+`podcasts/` is a symlink to `/mnt/media/app-data/french-tutor/podcasts` on the external
+SSD (since 2026-11-26; `audio/` likewise). The folder must hold `.french-tutor-storage`;
+without it every podcast API answers 503 "Podcast storage is offline" and nothing is
+written (`src/lib/external-storage.ts`). A plain `podcasts/` folder needs no marker.
+

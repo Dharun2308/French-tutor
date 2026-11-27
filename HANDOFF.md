@@ -1,6 +1,29 @@
 # French Tutor — handoff for the next agent (Codex)
 
-## Latest update — 2026-10-29: Podcasts from pasted links, English shows in French
+## Latest update — 2026-11-26: Podcasts and lesson audio live on the external SSD
+
+- Owner asked to free the internal disk: `audio/` (Language Transfer, 381 MB) and
+  `podcasts/` (episodes, transcripts, positions, 531 MB) now live at
+  `/mnt/media/app-data/french-tutor/{audio,podcasts}` (SanDisk exFAT SSD, UUID 4629-4678).
+  The checkout keeps symlinks at `audio` and `podcasts`, so every path and URL is unchanged.
+  App, `local.db`, `node_modules`, `.env.local`, uploads and caches stay internal.
+- Guard (`src/lib/external-storage.ts`): a symlinked media folder must contain
+  `.french-tutor-storage`. Without it (SSD unplugged, empty mountpoint) the podcast APIs
+  return 503 "Podcast storage is offline: the external SSD isn't mounted.", lesson audio
+  returns 503, and no write (feed cache, position, download, Whisper) happens, so nothing
+  lands on the root disk's mountpoint. Plain folders (fresh checkout, test copies) need no marker.
+- exFAT: no symlinks, owners or modes inside (files 0664 via mount options); names are
+  digits/letters only and temp names stay unique, so renames work. Copy with
+  `rsync -rt --modify-window=1`, not `-a`.
+- Passed: 112 tests, lint, TypeScript; isolated build on :18198 with an SSD fixture
+  (range bytes identical, browser play/seek/resume for podcast + lesson, new
+  position/feed files written, missing-SSD cases return 503 with zero files created);
+  live switch checksummed 71 files both sides, `diff -r` identical, 12 live checks 200.
+- Rollback: stop the service, `rm audio podcasts` (the links), `rsync -rt` both folders
+  back from the SSD, start. Backup of the DB and previous `.next`:
+  `~/.cache/french-tutor-ssd-20261126/before/`.
+
+## 2026-10-29: Podcasts from pasted links, English shows in French
 
 - Owner wants French subtitles for any podcast he'd play on Spotify, English ones
   included, but fully inside the tutor. Paste a Spotify / Apple Podcasts / RSS link on

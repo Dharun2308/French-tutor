@@ -5,7 +5,8 @@
 
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api";
-import { episodeStatus, findEpisode, findShow, readLines, readTranslation, readPosition, startTranscription, startTranslation, writePosition } from "@/lib/podcasts/server";
+import { offlineMessage } from "@/lib/external-storage";
+import { episodeStatus, findEpisode, findShow, podcastStorageReady, readLines, readTranslation, readPosition, startTranscription, startTranslation, writePosition } from "@/lib/podcasts/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ async function resolve(context: Context) {
 }
 
 export async function GET(request: Request, context: Context) {
+  if (!(await podcastStorageReady())) return jsonError(offlineMessage("Podcast"), 503);
   const found = await resolve(context);
   if (!found) return jsonError("Episode not found", 404);
   const { show, episode } = found;
@@ -43,6 +45,7 @@ const Body = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(request: Request, context: Context) {
+  if (!(await podcastStorageReady())) return jsonError(offlineMessage("Podcast"), 503);
   const found = await resolve(context);
   if (!found) return jsonError("Episode not found", 404);
   // sendBeacon posts text/plain, so read the body as text.

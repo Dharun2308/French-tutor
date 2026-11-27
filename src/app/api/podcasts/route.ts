@@ -6,12 +6,14 @@
 import { jsonError, jsonOk } from "@/lib/api";
 import { z } from "zod";
 import { LinkError, resolveLink } from "@/lib/podcasts/links";
-import { addShow, allShows, fetchFeed, findShow, getFeed, listStatus, readPosition, removeShow } from "@/lib/podcasts/server";
+import { offlineMessage } from "@/lib/external-storage";
+import { addShow, allShows, fetchFeed, findShow, getFeed, listStatus, podcastStorageReady, readPosition, removeShow } from "@/lib/podcasts/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!(await podcastStorageReady())) return jsonError(offlineMessage("Podcast"), 503);
   try {
     // One unreachable feed shouldn't hide the other shows.
     const loaded = await Promise.all((await allShows()).map(async (show) => {
@@ -44,6 +46,7 @@ export async function POST(request: Request) {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid request", 400);
   const body = parsed.data;
+  if (!(await podcastStorageReady())) return jsonError(offlineMessage("Podcast"), 503);
   try {
     if (body.action === "resolve") return jsonOk(await resolveLink(body.url));
     if (body.action === "add") {

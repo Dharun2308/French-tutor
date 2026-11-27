@@ -14,6 +14,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
 import { getEnabledProviders, runStructured } from "@/lib/ai/providers";
+import { requireStorage, storageReady } from "@/lib/external-storage";
 import { SHOWS, TRANSLATION_CHUNK, isPublicHttps, markAds, parseFeed, pendingChunks, showSlug, type Episode, type FeedInfo, type Language, type Line, type Show } from "./model";
 
 const ROOT = process.env.PODCASTS_DIR || path.join(process.cwd(), "podcasts");
@@ -45,6 +46,10 @@ const globalState = globalThis as typeof globalThis & { __frenchPodcasts?: State
 const state: State = (globalState.__frenchPodcasts ??= { feeds: new Map(), jobs: new Map(), gpu: Promise.resolve() });
 
 const SHOWS_FILE = path.join(ROOT, "shows.json");
+
+/** False when podcasts/ links to the external SSD and the SSD is missing. */
+export const podcastStorageReady = () => storageReady(ROOT);
+const requirePodcastStorage = () => requireStorage(ROOT, "Podcast");
 
 /** Shows added from pasted links, oldest first. */
 async function addedShows(): Promise<Show[]> {
@@ -153,6 +158,7 @@ const translationPath = (show: string, episode: string, target: Language) => pat
 const positionPath = (show: string, episode: string) => path.join(dirFor(show, episode), "position.json");
 
 async function writeAtomic(file: string, data: string) {
+  await requirePodcastStorage();
   await fs.mkdir(path.dirname(file), { recursive: true });
   // Unique per write: two saves of the same file (e.g. position on pause and on seek) can overlap.
   const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
@@ -281,6 +287,7 @@ async function download(episode: Episode, file: string, job: Job) {
     },
   });
   const tmp = `${file}.${process.pid}.part`;
+  await requirePodcastStorage();
   await fs.mkdir(path.dirname(file), { recursive: true });
   try {
     await pipeline(Readable.fromWeb(response.body as import("node:stream/web").ReadableStream), counter, createWriteStream(tmp));
@@ -340,6 +347,7 @@ export async function startTranscription(show: Show, episode: Episode) {
         await download(episode, audio, job);
       }
       Object.assign(job, { stage: "transcribing", progress: 0 });
+      await requirePodcastStorage();
       await whisper(audio, linesPath(show.id, episode.id), show.language, job, episode.duration);
       Object.assign(job, { stage: "ready", progress: 1 });
       // An English show is read in French, so translate it right away, from where listening stopped.

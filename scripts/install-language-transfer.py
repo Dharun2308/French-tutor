@@ -32,7 +32,11 @@ with tempfile.TemporaryDirectory(prefix='language-transfer-') as temporary:
             tracks[number] = entry
         if set(tracks) != set(range(1, 41)):
             raise ValueError('Expected exactly lessons 01 through 40 in the official archive')
-        output = ROOT / 'audio' / 'language-transfer-french'
+        audio = ROOT / 'audio'
+        # audio/ may link to the external SSD; its marker proves the SSD is mounted.
+        if audio.is_symlink() and not (audio / '.french-tutor-storage').is_file():
+            raise SystemExit("Lesson audio storage is offline: the external SSD isn't mounted.")
+        output = audio / 'language-transfer-french'
         output.mkdir(parents=True, exist_ok=True)
         manifest = []
         for number, entry in sorted(tracks.items()):

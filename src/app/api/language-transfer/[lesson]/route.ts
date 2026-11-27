@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { audioRange } from "@/lib/audio-range";
+import { LESSON_AUDIO_DIR, offlineMessage, storageReady } from "@/lib/external-storage";
 import { fileByteStream } from "@/lib/file-byte-stream";
 
 export const runtime = "nodejs";
@@ -10,7 +11,8 @@ type Context = { params: Promise<{ lesson: string }> };
 async function serve(request: Request, context: Context, head = false) {
   const { lesson } = await context.params;
   if (!/^(?:[1-9]|[1-3]\d|40)$/.test(lesson)) return new Response("Lesson not found", { status: 404 });
-  const file = path.join(process.cwd(), "audio", "language-transfer-french", `${lesson.padStart(2, "0")}.mp3`);
+  if (!(await storageReady(LESSON_AUDIO_DIR))) return new Response(offlineMessage("Lesson audio"), { status: 503 });
+  const file = path.join(LESSON_AUDIO_DIR, "language-transfer-french", `${lesson.padStart(2, "0")}.mp3`);
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) return new Response("Audio is not installed. Please try again later.", { status: 503 });
   const range = audioRange(head ? null : request.headers.get("range"), info.size);

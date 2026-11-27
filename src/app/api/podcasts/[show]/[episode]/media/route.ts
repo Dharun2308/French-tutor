@@ -4,13 +4,15 @@
 import { stat } from "node:fs/promises";
 import { audioRange } from "@/lib/audio-range";
 import { fileByteStream } from "@/lib/file-byte-stream";
-import { audioPath, findShow } from "@/lib/podcasts/server";
+import { offlineMessage } from "@/lib/external-storage";
+import { audioPath, findShow, podcastStorageReady } from "@/lib/podcasts/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ show: string; episode: string }> };
 
 async function serve(request: Request, context: Context, head = false) {
+  if (!(await podcastStorageReady())) return new Response(offlineMessage("Podcast"), { status: 503 });
   const params = await context.params;
   const show = await findShow(params.show);
   if (!show || !/^[0-9a-z]{1,32}$/.test(params.episode)) return new Response("Episode not found", { status: 404 });
